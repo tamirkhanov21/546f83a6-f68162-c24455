@@ -48,7 +48,14 @@ var CONFIG={
   WA:'79269465086',            // WhatsApp для заказов (Каринэ)
   TG:'+79269465086',       // Telegram для заказов (по номеру Каринэ)
   PICKUP_OFF:0.10,             // предложение: самовывоз −10%
-  FIRST_OFF:0.10, FIRST_MIN:1000 // как на текущем сайте: −10% на первый заказ от 1 000 ₽
+  FIRST_OFF:0.10, FIRST_MIN:1000, // как на текущем сайте: −10% на первый заказ от 1 000 ₽
+  /* Онлайн-оплата. ПОКА ПУСТО — тогда пункт «Картой онлайн или СБП» остаётся неактивным, как раньше.
+     provider:'link'  — перенаправление на платёжную страницу банка/сервиса; url — шаблон ссылки с метками
+                        {amount} сумма в ₽, {amount_kop} сумма в копейках, {order} номер заказа,
+                        {desc} описание, {name}, {phone}, {site}. Пример: 'https://pay.example.ru/?sum={amount}&order={order}&desc={desc}'
+     provider:'tbank' — готовый виджет Т-Банка (Т-Касса); terminalKey — идентификатор магазина (Terminal Key).
+     Включать только после договора с банком и онлайн-кассы (чеки по 54-ФЗ). */
+  PAY:{provider:'', url:'', terminalKey:''}
 };
 /* Зоны доставки — предложение, уточнить у Каринэ. 500 ₽ в Мытищах — как на текущем сайте. */
 var ZONES=[
@@ -341,7 +348,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeAll()})
 $('#cartBtn').addEventListener('click',openCart);$('#barBtn').addEventListener('click',openCart);
 
 /* ===== Отправка заказа ===== */
-function orderText(){var f=$('#orderForm'),s=sums(),L=['Заказ с сайта «Чемпион мира по шашлыкам»',''];
+function orderText(orderNo){var f=$('#orderForm'),s=sums(),L=['Заказ с сайта «Чемпион мира по шашлыкам»',''];
  cart.forEach(function(c){L.push('• '+c.name+' ('+c.sub+') × '+c.q+' = '+rub(c.price*c.q))});
  L.push('');if(s.disc)L.push(s.why+': −'+rub(s.disc));
  if(mode==='pickup')L.push('Самовывоз: Мытищи, ул. Белобородова, вл. 2Б');
@@ -349,7 +356,8 @@ function orderText(){var f=$('#orderForm'),s=sums(),L=['Заказ с сайта
  var payMap={cash:'наличными курьеру',card:'картой курьеру',online:'картой онлайн или СБП'};
  var pay=(f.pay&&f.pay.value)||'cash';
  L.push('Итого: '+(s.ask?rub(s.total)+' + доставка':rub(s.total)));
- L.push('Оплата: '+(payMap[pay]||pay),'','Имя: '+f.name.value,'Телефон: '+f.phone.value);
+ L.push('Оплата: '+(payMap[pay]||pay));if(pay==='online'&&orderNo)L.push('Оплата онлайн, заказ №'+orderNo+' (проверьте поступление оплаты)');
+ L.push('','Имя: '+f.name.value,'Телефон: '+f.phone.value);
  if(mode==='delivery')L.push('Адрес: '+f.addr.value);if(f.time.value)L.push('Когда: '+f.time.value);if(f.comment.value)L.push('Комментарий: '+f.comment.value);
  return L.join('\n')}
 function waUrl(t){return 'https://wa.me/'+CONFIG.WA+'?text='+encodeURIComponent(t)}
@@ -363,8 +371,36 @@ function showThanks(via){var b=$('#thanks');
  b.innerHTML='<b>Заказ открыт в '+via+'</b><p>Нажмите «Отправить» в чате — администратор подтвердит время и перезвонит.</p><p class="th-sub">Хотите −5% на следующий заказ? Подпишитесь на нас и введите промокод <b>'+CODE.name+'</b>. '+PROP+'</p><div class="soc-links">'+SOC.map(function(s){return '<a href="#" class="soc" data-ph="'+s[0]+'">'+s[1]+'</a>'}).join('')+'</div><button type="button" class="th-clear" id="thClear">Очистить корзину</button>';
  b.hidden=false;$('#cart').scrollTop=0;
  $('#thClear').addEventListener('click',function(){cart=[];save();b.hidden=true;render()})}
-$('#orderForm').addEventListener('submit',function(e){e.preventDefault();if(valid()){openLink(waUrl(orderText()));showThanks('WhatsApp')}});
-$('#sendTg').addEventListener('click',function(){if(!valid())return;var t=orderText();try{navigator.clipboard.writeText(t)}catch(e){}toast('Текст заказа скопирован — вставьте его в чат');openLink(tgUrl(t));showThanks('Telegram')});
+/* ===== Онлайн-оплата (включается только если заполнен CONFIG.PAY) ===== */
+function payOn(){var p=CONFIG.PAY||{};return (p.provider==='link'&&!!p.url)||(p.provider==='tbank'&&!!p.terminalKey)}
+function wantsOnline(){var f=$('#orderForm');return payOn()&&f.pay&&f.pay.value==='online'}
+function newOrderNo(){var d=new Date(),p=function(n){return ('0'+n).slice(-2)};return 'CH'+String(d.getFullYear()).slice(2)+p(d.getMonth()+1)+p(d.getDate())+'-'+('000'+Math.floor(Math.random()*10000)).slice(-4)}
+function payUrl(o){var u=CONFIG.PAY.url,m={amount:String(o.amount),amount_kop:String(Math.round(o.amount*100)),order:o.order,desc:o.desc,name:o.name,phone:o.phone,site:location.origin+location.pathname};
+ return u.replace(/\{(\w+)\}/g,function(a,k){return m.hasOwnProperty(k)?encodeURIComponent(m[k]):a})}
+function startPay(o){
+ if(CONFIG.PAY.provider==='link'){var u=payUrl(o);window.__lastPayUrl=u;setTimeout(function(){location.assign(u)},400);return}
+ if(CONFIG.PAY.provider==='tbank'){
+  var go=function(){var f=document.createElement('form');
+   [['terminalkey',CONFIG.PAY.terminalKey],['frame','false'],['language','ru'],['amount',String(o.amount)],['order',o.order],['description',o.desc],['name',o.name],['phone',o.phone]].forEach(function(p){var i=document.createElement('input');i.type='hidden';i.name=p[0];i.value=p[1];f.appendChild(i)});
+   window.__lastPayForm={};[].forEach.call(f.elements,function(i){window.__lastPayForm[i.name]=i.value});
+   setTimeout(function(){window.pay(f)},400)};
+  if(window.pay){go();return}
+  var sc=document.createElement('script');sc.src='https://securepay.tinkoff.ru/html/payForm/js/tinkoff_v2.js';sc.onload=go;sc.onerror=function(){toast('Не удалось открыть оплату — выберите оплату курьеру')};document.head.appendChild(sc)}}
+(function(){var f=$('#orderForm');if(!f||!payOn())return;
+ var r=f.querySelector('[name=pay][value=online]');if(!r)return;r.disabled=false;
+ var l=r.closest('label');if(l){l.classList.remove('pay-off');var n=l.querySelector('.need-b');if(n)n.remove()}
+ var fine=$('#payBox .fine');if(fine)fine.textContent='Онлайн-оплата: после нажатия «Отправить» заказ уйдёт в WhatsApp или Telegram, и откроется страница оплаты картой или по СБП.'})();
+
+function sendOrder(via){
+ if(!valid())return;var f=$('#orderForm'),s=sums(),online=wantsOnline();
+ if(online&&s.ask){toast('Для этого адреса доставку уточним — оплатите курьеру');return}
+ var no=online?newOrderNo():'',t=orderText(no);
+ if(via==='tg'){try{navigator.clipboard.writeText(t)}catch(e){}toast('Текст заказа скопирован — вставьте его в чат');openLink(tgUrl(t));showThanks('Telegram')}
+ else{openLink(waUrl(t));showThanks('WhatsApp')}
+ if(online)startPay({amount:s.total,order:no,desc:'Заказ №'+no+', Чемпион мира по шашлыкам',name:f.name.value,phone:f.phone.value})}
+$('#orderForm').addEventListener('submit',function(e){e.preventDefault();sendOrder('wa')});
+$('#sendTg').addEventListener('click',function(){sendOrder('tg')});
+
 $('#waLink').href=waUrl('Здравствуйте! Хочу сделать заказ.');$('#tgLink').href='https://t.me/'+CONFIG.TG;
 var tt;function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(function(){t.classList.remove('show')},1800)}
 
