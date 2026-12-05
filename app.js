@@ -342,7 +342,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeAll()})
 $('#cartBtn').addEventListener('click',openCart);$('#barBtn').addEventListener('click',openCart);
 
 /* ===== Отправка заказа ===== */
-function orderText(){var f=$('#orderForm'),s=sums(),L=['Заказ с сайта «Чемпион мира по шашлыкам»',''];
+function orderText(orderNo){var f=$('#orderForm'),s=sums(),L=[(orderNo?('Заказ №'+orderNo+' с сайта «Чемпион мира по шашлыкам»'):'Заказ с сайта «Чемпион мира по шашлыкам»'),''];
  cart.forEach(function(c){L.push('• '+c.name+' ('+c.sub+') × '+c.q+' = '+rub(c.price*c.q))});
  L.push('');if(s.disc)L.push(s.why+': −'+rub(s.disc));
  if(mode==='pickup')L.push('Самовывоз: Мытищи, ул. Белобородова, вл. 2Б');
@@ -446,18 +446,19 @@ document.addEventListener('click',function(e){var a=e.target.closest('a[href^="#
   var btn=document.createElement('button');btn.type='submit';btn.id='sendOrder';btn.className='btn btn-red w100';btn.textContent='Оформить заказ';
   wa.parentNode.insertBefore(btn,wa);
   var alt=document.createElement('p');alt.className='fine';alt.textContent='Или отправьте заказ сами:';alt.style.margin='10px 0 6px';wa.parentNode.insertBefore(alt,wa);
-  var busy=false,cid='';
+  var busy=false,cid='',lastNo='';
   function uid(){try{return crypto.randomUUID()}catch(e){return 'c'+Date.now()+Math.random().toString(36).slice(2,10)}}
   function payload(){var s=sums(),g=function(n){return f[n]?f[n].value:''};
-    return {client_id:cid,website:hp.value,mode:mode,zone:s.z.name,why:s.why,disc:s.disc,del:s.del,total:s.total,ask:!!s.ask,
+    var d={client_id:cid,website:hp.value,mode:mode,zone:s.z.name,why:s.why,disc:s.disc,del:s.del,total:s.total,ask:!!s.ask,
       pay:(f.pay&&f.pay.value)||'cash',name:g('name'),phone:g('phone'),addr:mode==='delivery'?g('addr'):'',time:g('time'),comment:g('comment'),
-      items:cart.map(function(c){return {name:c.name,sub:c.sub||'',q:c.q,price:c.price}})}}
+      items:cart.map(function(c){return {name:c.name,sub:c.sub||'',q:c.q,price:c.price}})};
+    if(lastNo)d.order=lastNo;return d}
   function soc(){return '<p class="th-sub">Хотите −5% на следующий заказ? Подпишитесь на нас и введите промокод <b>'+CODE.name+'</b>. '+PROP+'</p><div class="soc-links">'+SOC.map(function(s){return '<a href="#" class="soc" data-ph="'+s[0]+'">'+s[1]+'</a>'}).join('')+'</div>'}
   function ok(d){var b=$('#thanks');
     b.innerHTML='<b>Заказ №'+d.order+' принят</b><p>Администратор перезвонит для подтверждения.</p>'+
       (d.bot?'<p><a href="https://t.me/'+d.bot+'?start=o_'+d.ref+'" target="_blank" rel="noopener">Получать статус заказа в Telegram</a></p>':'')+soc();
-    b.hidden=false;cart=[];save();render();cid='';$('#cart').scrollTop=0}
-  function fallback(no){var t=orderText()+(no?'\n(заказ №'+no+' на сайте)':'');
+    b.hidden=false;cart=[];save();render();cid='';lastNo='';$('#cart').scrollTop=0}
+  function fallback(no){var t=orderText(no);
     var b=$('#thanks');
     b.innerHTML='<b>Не получилось отправить заказ напрямую</b><p>Отправьте его в WhatsApp или Telegram — текст заказа уже готов.</p>'+
       '<p><a class="btn btn-wa w100" href="'+waUrl(t)+'" target="_blank" rel="noopener">Отправить в WhatsApp</a></p>'+
@@ -470,7 +471,7 @@ document.addEventListener('click',function(e){var a=e.target.closest('a[href^="#
     var ac=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ac)ac.abort()},25000),no='';
     fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload()),signal:ac?ac.signal:undefined})
       .then(function(r){return r.json().catch(function(){return {}}).then(function(d){return {st:r.status,d:d}})})
-      .then(function(x){no=x.d&&x.d.order||'';if(x.st===200&&x.d.ok&&x.d.delivered)ok(x.d);else fallback(no)})
+      .then(function(x){no=(x.d&&x.d.order)||lastNo||'';if(no)lastNo=no;if(x.st===200&&x.d.ok&&x.d.delivered)ok(x.d);else fallback(no)})
       .catch(function(){fallback(no)})
       .then(function(){clearTimeout(tm);busy=false;btn.disabled=false;btn.textContent='Оформить заказ'});
   }
