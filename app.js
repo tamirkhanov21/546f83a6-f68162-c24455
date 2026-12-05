@@ -46,6 +46,7 @@ if(REVIEW){
 /* ===== НАСТРОЙКИ (заменить перед запуском) ===== */
 var CONFIG={
   WA:'79269465086',            // WhatsApp для заказов (Каринэ)
+  ORDER_API:'',                // адрес приёма заказов (бот → Каринэ в Telegram). Пусто — только WhatsApp/Telegram, как раньше
   TG:'+79269465086',       // Telegram для заказов (по номеру Каринэ)
   PICKUP_OFF:0.10,             // предложение: самовывоз −10%
   FIRST_OFF:0.10, FIRST_MIN:1000 // как на текущем сайте: −10% на первый заказ от 1 000 ₽
@@ -434,6 +435,51 @@ document.addEventListener('click',function(e){var a=e.target.closest('a[href^="#
   inp.addEventListener('keydown',function(e){if(e.key==='Escape'){inp.value='';run()}});
   box.addEventListener('click',function(e){var b=e.target.closest('[data-go-item]');if(b)go(b.dataset.goItem)});
   document.addEventListener('click',function(e){if(!e.target.closest('#find')){box.hidden=true}});
+})();
+
+/* ===== Оформление заказа через бота (включается, только если задан CONFIG.ORDER_API) ===== */
+(function(){
+  var API=CONFIG.ORDER_API,f=$('#orderForm');if(!API||!f)return;
+  var hp=document.createElement('input');hp.type='text';hp.name='website';hp.tabIndex=-1;hp.autocomplete='off';hp.setAttribute('aria-hidden','true');
+  hp.style.cssText='position:absolute;left:-9999px;width:1px;height:1px;opacity:0';f.appendChild(hp);
+  var wa=f.querySelector('[data-via=wa]');if(!wa)return;
+  var btn=document.createElement('button');btn.type='submit';btn.id='sendOrder';btn.className='btn btn-red w100';btn.textContent='Оформить заказ';
+  wa.parentNode.insertBefore(btn,wa);
+  var alt=document.createElement('p');alt.className='fine';alt.textContent='Или отправьте заказ сами:';alt.style.margin='10px 0 6px';wa.parentNode.insertBefore(alt,wa);
+  var busy=false,cid='';
+  function uid(){try{return crypto.randomUUID()}catch(e){return 'c'+Date.now()+Math.random().toString(36).slice(2,10)}}
+  function payload(){var s=sums(),g=function(n){return f[n]?f[n].value:''};
+    return {client_id:cid,website:hp.value,mode:mode,zone:s.z.name,why:s.why,disc:s.disc,del:s.del,total:s.total,ask:!!s.ask,
+      pay:(f.pay&&f.pay.value)||'cash',name:g('name'),phone:g('phone'),addr:mode==='delivery'?g('addr'):'',time:g('time'),comment:g('comment'),
+      items:cart.map(function(c){return {name:c.name,sub:c.sub||'',q:c.q,price:c.price}})}}
+  function soc(){return '<p class="th-sub">Хотите −5% на следующий заказ? Подпишитесь на нас и введите промокод <b>'+CODE.name+'</b>. '+PROP+'</p><div class="soc-links">'+SOC.map(function(s){return '<a href="#" class="soc" data-ph="'+s[0]+'">'+s[1]+'</a>'}).join('')+'</div>'}
+  function ok(d){var b=$('#thanks');
+    b.innerHTML='<b>Заказ №'+d.order+' принят</b><p>Администратор перезвонит для подтверждения.</p>'+
+      (d.bot?'<p><a href="https://t.me/'+d.bot+'?start=o_'+d.ref+'" target="_blank" rel="noopener">Получать статус заказа в Telegram</a></p>':'')+soc();
+    b.hidden=false;cart=[];save();render();cid='';$('#cart').scrollTop=0}
+  function fallback(no){var t=orderText()+(no?'\n(заказ №'+no+' на сайте)':'');
+    var b=$('#thanks');
+    b.innerHTML='<b>Не получилось отправить заказ напрямую</b><p>Отправьте его в WhatsApp или Telegram — текст заказа уже готов.</p>'+
+      '<p><a class="btn btn-wa w100" href="'+waUrl(t)+'" target="_blank" rel="noopener">Отправить в WhatsApp</a></p>'+
+      '<p><a class="btn btn-tg w100" href="'+tgUrl(t)+'" target="_blank" rel="noopener" id="fbTg">Отправить в Telegram</a></p>';
+    b.hidden=false;$('#cart').scrollTop=0;
+    var fb=$('#fbTg');if(fb)fb.addEventListener('click',function(){try{navigator.clipboard.writeText(t)}catch(e){}toast('Текст заказа скопирован — вставьте его в чат')});
+    try{window.open(waUrl(t),'_blank','noopener')}catch(e){}}
+  function send(){
+    if(busy||!valid())return;busy=true;btn.disabled=true;btn.textContent='Отправляем…';if(!cid)cid=uid();
+    var ac=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ac)ac.abort()},25000),no='';
+    fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload()),signal:ac?ac.signal:undefined})
+      .then(function(r){return r.json().catch(function(){return {}}).then(function(d){return {st:r.status,d:d}})})
+      .then(function(x){no=x.d&&x.d.order||'';if(x.st===200&&x.d.ok&&x.d.delivered)ok(x.d);else fallback(no)})
+      .catch(function(){fallback(no)})
+      .then(function(){clearTimeout(tm);busy=false;btn.disabled=false;btn.textContent='Оформить заказ'});
+  }
+  /* Enter в форме и кнопка «Оформить заказ» не должны уходить в WhatsApp-обработчик: перехватываем в фазе захвата */
+  document.addEventListener('submit',function(e){
+    if(e.target!==f)return;var sb=e.submitter;
+    if(!sb||sb.id==='sendOrder'){e.preventDefault();e.stopImmediatePropagation();send()}
+  },true);
+  var fine=f.querySelector('#payBox .fine');if(fine&&!/онлайн/i.test(fine.textContent))fine.textContent='Заказ уходит администратору в Telegram, оплата — при получении. Если не получится, откроем WhatsApp.';
 })();
 
 render();
