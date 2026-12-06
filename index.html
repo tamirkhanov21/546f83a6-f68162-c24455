@@ -11,15 +11,16 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/Manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="fonts.css">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=26">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"FoodEstablishment","name":"Чемпион мира по шашлыкам","url":"https://xn----8sbnaoadlejenmm7a8f2ab2d.xn--p1ai/","telephone":["+7-962-944-59-59","+7-926-946-50-86"],"email":"chempionshashlik@yandex.ru","address":{"@type":"PostalAddress","streetAddress":"ул. Белобородова, вл. 2Б","addressLocality":"Мытищи","addressRegion":"Московская область","addressCountry":"RU"},"sameAs":["https://vk.ru/chempion_shashlyk","https://t.me/Champion_shashlyk_bot"]}
 </script>
 </head>
-<body>
+<body class="app-style">
+
 
 <header class="top" id="top">
-  <a class="brand" href="#" aria-label="Чемпион мира по шашлыкам — наверх"><img src="brand/logo_header_300x120.png" width="150" height="60" alt="Чемпион мира по шашлыкам"></a>
+  <a class="brand" href="#" aria-label="Чемпион мира по шашлыкам — наверх"><img src="brand/logo_header_tile.png" srcset="brand/logo_header_tile@2x.png 2x" width="48" height="48" alt="Чемпион мира по шашлыкам"></a>
   <div class="top-r">
     <button class="ico-btn" id="socBtn" aria-label="Мы в соцсетях" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0-2.9-3.8L9.6 9.1a3 3 0 1 0 0 5.8l3.5 1.9A3 3 0 1 0 14 15l-3.4-1.9a3 3 0 0 0 0-2.2L14 9a3 3 0 0 0 2 2z"/></svg></button>
     <a class="ico-btn" href="tel:+79269465086" aria-label="Позвонить"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.6a1 1 0 0 1-.25 1z"/></svg></a>
@@ -32,22 +33,38 @@
 </div>
 
 <main>
-<section class="hero">
-  <div class="hero-in">
-    <div class="hero-top">
-      <img class="hero-logo" src="img/logo-480.webp" width="96" height="96" alt="Логотип «Чемпион мира по шашлыкам»">
-      <div>
-        <h1>Шашлык на&nbsp;углях с&nbsp;доставкой</h1>
-        <p class="lead">Мытищи, Королёв, Москва. Жарим после заказа.</p>
-        <a class="rate" href="https://yandex.ru/maps/org/16133549267/" target="_blank" rel="noopener">★ 4,3 · 269 оценок на Яндекс Картах</a>
+<section class="hx" id="home">
+  <div class="hx-in">
+    <div class="hx-pic">
+      <picture>
+        <source media="(min-width:900px)" srcset="img/hero-grill.webp">
+        <img src="img/hero-grill-m.webp" width="960" height="720" alt="Шашлык на углях на мангале, дым и огонь" fetchpriority="high">
+      </picture>
+      <a class="hx-rate" href="https://yandex.ru/maps/org/16133549267/" target="_blank" rel="noopener"><b>★ 4,3</b> 269 оценок на Яндекс Картах</a>
+    </div>
+    <div class="hx-txt">
+      <div class="hx-brand"><img src="img/logo-480.webp" width="56" height="56" alt=""><span>Чемпион мира<br>по шашлыкам</span></div>
+      <h1>Шашлык на&nbsp;углях с&nbsp;доставкой</h1>
+      <p class="hx-lead">Готовим на кухне в&nbsp;Мытищах, ул.&nbsp;Белобородова, вл.&nbsp;2Б. Жарим после заказа и&nbsp;везём по&nbsp;Мытищам, Королёву и&nbsp;Москве.</p>
+      <a class="btn btn-red hx-cta" href="#menu" id="heroOrder">Заказать шашлык</a>
+      <a class="hx-offer" href="#promo"><b>−10%</b> на первый заказ от&nbsp;2&nbsp;000&nbsp;₽</a>
+      <div class="hx-zone">
+        <label class="zone-pick"><span>Куда доставить</span><select id="zoneHero" aria-label="Куда доставить — зона доставки"></select></label>
+        <p class="zone-info" id="zoneInfo"></p>
       </div>
     </div>
-    <a class="offer" href="#promo"><b>−10%</b> на первый заказ от&nbsp;2&nbsp;000&nbsp;₽</a>
-    <label class="zone-pick"><select id="zoneHero" aria-label="Куда доставить — зона доставки"></select></label>
-    <p class="zone-info" id="zoneInfo"></p>
-    <a class="btn btn-red w100" href="#hits" id="heroOrder">Заказать</a>
   </div>
 </section>
+
+<section class="gifts" id="gifts" aria-labelledby="giftsH">
+  <div class="gifts-in">
+    <h2 id="giftsH">Подарки к заказу <small>Больше заказ — больше подарков. Не проценты, а&nbsp;еда к&nbsp;шашлыку.</small></h2>
+    <div class="gift-row" id="giftList"></div>
+    <p class="gift-note"><em class="prop" data-rk="gift"></em></p>
+  </div>
+</section>
+<section class="promo-row" id="promo" aria-label="Акции"><div class="hscroll" id="promoList"></div></section>
+
 
 
 
@@ -76,7 +93,6 @@
 
 <div class="notice need" role="note"><i aria-hidden="true">i</i><p>Приём заказов не позднее 21:30. Время приготовления и доставки с пятницы по воскресенье и в праздничные дни может быть увеличено. <i class="need-b" data-rk="n"></i></p></div>
 
-<section class="promo-row" id="promo" aria-label="Акции"><div class="hscroll" id="promoList"></div></section>
 
 <section class="blk" id="sets">
   <h2>Сеты на компанию <small>всё посчитано, дешевле, чем по отдельности</small></h2>
@@ -89,6 +105,9 @@
 </section>
 
 <section class="blk" id="menu">
+  <h2 class="menu-h">Меню <small>выберите раздел</small></h2>
+  <div class="tiles" id="catTiles"></div>
+  <div class="raw-plate" role="note"><b>Цена за сырой вес</b><span>Готовый шашлык весит примерно на треть меньше. Вес выбираете сами — от&nbsp;0,5&nbsp;кг, шаг 0,5&nbsp;кг.</span></div>
   <div id="menuList"></div>
 </section>
 
@@ -284,6 +303,7 @@
   <div id="thanks" class="thanks" hidden></div>
   <p class="cart-note need">Приём заказов до 21:30 · в Пт–Вс и праздники доставка может занять больше времени <i class="need-b" data-rk="n"></i></p>
   <div id="cartItems"></div>
+  <div id="giftBox" class="giftbox" hidden></div>
   <div id="upsell" class="upsell" hidden></div>
   <form id="orderForm" autocomplete="on">
     <div class="seg seg2" id="modeSeg"><button type="button" data-mode="delivery" class="on">Доставка</button><button type="button" data-mode="pickup">Самовывоз −10%</button></div>
@@ -319,10 +339,42 @@
   <div class="sheet-h"><h2 id="storyTitle">Блюдо</h2><button class="x" data-close-story aria-label="Закрыть">✕</button></div>
   <div id="storyBody"></div>
 </aside>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="pop-bg" id="popBg" hidden></div>
+<div class="pop" id="pop" role="dialog" aria-modal="true" aria-labelledby="popTitle" hidden>
+  <button class="x pop-x" type="button" id="popX" aria-label="Закрыть">✕</button>
+  <div class="pop-in" id="popIn"></div>
+</div>
+
+
+<nav class="appnav" id="appnav" aria-label="Навигация">
+  <a href="#" data-nav="home">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 3 11h2v9h6v-6h2v6h6v-9h2L12 3.2z"/></svg>
+    Главная
+  </a>
+  <a href="#menu" data-nav="menu">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
+    Меню
+  </a>
+  <a href="#gifts" data-nav="promo">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.8 3.2 20.8 11l-9 9-8-8 9-8.8M14.5 8A1.5 1.5 0 1 0 14.5 11 1.5 1.5 0 0 0 14.5 8zM9.5 13A1.5 1.5 0 1 0 9.5 16 1.5 1.5 0 0 0 9.5 13z"/></svg>
+    Акции
+  </a>
+  <button type="button" data-nav="cart" id="navCart" aria-label="Корзина">
+    <span class="nav-ico">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5.2 4l.6 3H21l-2 8H7.4L4.3 2H1v2h3.3z"/></svg>
+      <i id="navCount" data-z></i>
+    </span>
+    <span id="navLab">Корзина</span>
+  </button>
+  <a href="#info" data-nav="ship">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+    Доставка
+  </a>
+</nav>
 
 <script src="data.js?v=14"></script>
 <script src="stories.js?v=12"></script>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>
