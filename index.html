@@ -13,9 +13,9 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/Manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="fonts.css">
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"FoodEstablishment","name":"Чемпион мира по шашлыкам","url":"https://xn----8sbnaoadlejenmm7a8f2ab2d.xn--p1ai/","telephone":"+7-926-946-50-86","openingHours":"Mo-Su 09:00-21:30","email":"chempionshashlik@yandex.ru","address":{"@type":"PostalAddress","streetAddress":"ул. Белобородова, вл. 2Б","addressLocality":"Мытищи","addressRegion":"Московская область","addressCountry":"RU"},"sameAs":["https://vk.ru/chempion_shashlyk","https://t.me/Champion_shashlyk_bot"]}
+{"@context":"https://schema.org","@type":"Restaurant","name":"Чемпион мира по шашлыкам","url":"https://xn----8sbnaoadlejenmm7a8f2ab2d.xn--p1ai/","image":"https://xn----8sbnaoadlejenmm7a8f2ab2d.xn--p1ai/img/logo-480.webp","telephone":"+7-926-946-50-86","email":"chempionshashlik@yandex.ru","openingHours":"Mo-Su 09:00-21:30","priceRange":"₽₽","servesCuisine":["Шашлык","Кавказская"],"address":{"@type":"PostalAddress","streetAddress":"ул. Белобородова, вл. 2Б","addressLocality":"Мытищи","addressRegion":"Московская область","addressCountry":"RU"},"geo":{"@type":"GeoCoordinates","latitude":55.922424,"longitude":37.749706},"areaServed":["Мытищи","Королёв","Москва"],"hasMap":"https://yandex.ru/maps/org/16133549267/","sameAs":["https://vk.ru/chempion_shashlyk","https://t.me/Champion_shashlyk_bot"]}
 </script>
 </head>
 <body class="app-style">
@@ -48,7 +48,7 @@
       <div class="hx-brand"><img src="img/logo-480.webp" width="56" height="56" alt=""><span>Чемпион мира<br>по шашлыкам</span></div>
       <h1>Шашлык на&nbsp;углях с&nbsp;доставкой</h1>
       <p class="hx-lead">Готовим на кухне в&nbsp;Мытищах, ул.&nbsp;Белобородова, вл.&nbsp;2Б. Жарим после заказа и&nbsp;везём по&nbsp;Мытищам, Королёву и&nbsp;Москве.</p>
-      <a class="btn btn-red hx-cta" href="#menu" id="heroOrder">Заказать шашлык</a>
+      <a class="btn btn-red hx-cta" href="#hits" id="heroOrder">Заказать шашлык</a>
       <a class="hx-offer" href="#promo"><b>−10%</b> на первый заказ от&nbsp;2&nbsp;000&nbsp;₽</a>
       <div class="hx-zone">
         <label class="zone-pick"><span>Куда доставить</span><select id="zoneHero" aria-label="Куда доставить — зона доставки"></select></label>
@@ -297,6 +297,7 @@
 <aside class="sheet" id="cart" aria-label="Корзина" aria-hidden="true">
   <div class="sheet-h"><h2>Ваш заказ</h2><button class="x" data-close aria-label="Закрыть">✕</button></div>
   <div id="thanks" class="thanks" hidden></div>
+  <div class="closed-note" id="closedNote" role="alert" hidden><b>Приём закрыт, оформите на завтра.</b> Заказы принимаем с 9:00 до 21:30 — укажите время, и мы перезвоним утром.</div>
   <p class="cart-note need">Приём заказов до 21:30 · в Пт–Вс и праздники доставка может занять больше времени <i class="need-b" data-rk="n"></i></p>
   <div id="cartItems"></div>
   <div id="giftBox" class="giftbox" hidden></div>
@@ -315,13 +316,13 @@
     <div class="promo-in"><input name="code" id="codeIn" placeholder="Промокод" autocomplete="off" autocapitalize="characters" aria-label="Промокод"><button type="button" id="codeBtn">Применить</button></div>
     <p class="fine" id="codeMsg"><em class="prop" data-rk="code"></em></p>
         </details>
-    <label class="cb"><input type="checkbox" name="first"> Первый заказ (−10% от <span data-first-min>2 000 ₽</span>)</label>
+    <p class="fine first-msg" id="firstMsg" role="status" aria-live="polite">−10% на первый заказ применится автоматически (сумма блюд от <span data-first-min>2 000 ₽</span>) — проверим по номеру телефона.</p>
     <fieldset class="pay" id="payBox">
       <legend>Оплата</legend>
       <label class="pay-i"><input type="radio" name="pay" value="cash" checked> Наличными курьеру</label>
       <label class="pay-i"><input type="radio" name="pay" value="card"> Картой курьеру</label>
       <label class="pay-i pay-off"><input type="radio" name="pay" value="online" disabled> Картой онлайн или СБП <i class="need-b" data-rk="pay"></i></label>
-      <p class="fine">Сейчас заказ уходит в WhatsApp или Telegram, оплата — при получении. Онлайн-оплату подключим, когда будет доступ к банку.</p>
+      <p class="fine">После оформления мы перезвоним для подтверждения.</p>
     </fieldset>
 <div class="totals" id="totals"></div>
     <button class="btn btn-wa w100" type="submit" data-via="wa">Отправить заказ в WhatsApp</button>
@@ -371,6 +372,6 @@
 
 <script src="data.js?v=14"></script>
 <script src="stories.js?v=12"></script>
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>

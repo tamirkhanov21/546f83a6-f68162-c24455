@@ -49,7 +49,8 @@ var CONFIG={
   TG:'Champion_shashlyk_bot', // Telegram-бот для заказов
   ORDER_API:'https://xn----7sbc2a2amqc.xn--p1ai/api/shashlik/order',
   PICKUP_OFF:0.10,             // предложение: самовывоз −10%
-  FIRST_OFF:0.10, FIRST_MIN:2000 // −10% на первый заказ, если сумма блюд от 2 000 ₽
+  FIRST_OFF:0.10, FIRST_MIN:2000, // −10% на первый заказ, если сумма блюд от 2 000 ₽ — решает сервер по истории заказов (телефон/адрес)
+  OPEN:'9:00', CLOSE:'21:30'     // приём заказов (Москва); после закрытия — только предзаказ на завтра
 };
 /* ===== ПОДАРКИ К ЗАКАЗУ — ЗАГЛУШКА, утвердить у Каринэ =====
    from — порог по сумме блюд (до скидок и доставки), ₽
@@ -267,10 +268,16 @@ document.addEventListener('click',function(e){var p=$('#socPop');if(!p.hidden&&!
 
 /* ===== Корзина ===== */
 var cart=[];try{cart=JSON.parse(localStorage.getItem('cms_cart')||'[]')}catch(e){}
+/* цены корзины — всегда по текущему меню (старая или подправленная корзина из localStorage пересчитывается, лишнее убирается) */
+function priceOfKey(k){if(PACKS[k])return packPrice(PACKS[k]);var p=String(k).split('|'),it=ITEMS[p[0]];if(!it||p.length<2)return null;
+  if(p[1].indexOf('kg:')===0){var kg=+p[1].slice(3);if(!isKg(it)||!(kg>=0.5&&kg<=10)||Math.round(kg*2)!==kg*2)return null;return priceAt(it,kg)}
+  var v=it.v[+p[1]];return v?v[1]:null}
+cart=(Array.isArray(cart)?cart:[]).filter(function(c){if(!c||typeof c.key!=='string')return false;var pr=priceOfKey(c.key);if(pr==null||!(pr>0))return false;
+  c.price=pr;c.q=Math.max(1,Math.min(50,Math.floor(+c.q)||1));return true});
 var mode='delivery',codeOk=false;
 var CODE={name:'ПОДПИСКА',off:0.05,min:1500};
 function save(){try{localStorage.setItem('cms_cart',JSON.stringify(cart))}catch(e){}}
-function add(x,q){q=q||1;var f=cart.filter(function(c){return c.key===x.key})[0];if(f)f.q+=q;else{x.q=q;cart.push(x)}save();render();giftToast(x.name+(x.sub?' · '+String(x.sub).split(' · ')[0]:'')+(q>1?' × '+q:''))}
+function add(x,q){q=q||1;var f=cart.filter(function(c){return c.key===x.key})[0];if(f)f.q=Math.min(50,f.q+q);else{x.q=Math.min(50,q);cart.push(x)}save();render();giftToast(x.name+(x.sub?' · '+String(x.sub).split(' · ')[0]:'')+(q>1?' × '+q:''))}
 /* ===== Подарки: расчёт ===== */
 function giftVal(g){return g.items.reduce(function(a,k){var it=SFX[k];return a+(it?it.v[0][1]:0)},0)}
 function giftState(sub){var L=GIFTS.list.slice().sort(function(a,b){return a.from-b.from});
@@ -292,7 +299,13 @@ function giftBoxHtml(sub,compact){var g=giftState(sub),L=GIFTS.list,max=g.top.fr
   else if(sub)h+='<span>Максимальный подарок — ваш</span>';
   return h+'</div></div>'}
 function giftLines(){var g=giftState(giftSub());return g.got}
-function sums(){var sub=cart.reduce(function(a,c){return a+c.price*c.q},0);var first=$('[name=first]').checked&&sub>=CONFIG.FIRST_MIN;
+/* «Первый заказ» — не галочка: сервер проверяет по истории (телефон/адрес). firstQ: null — ещё не проверили, true/false — ответ сервера */
+var firstQ=null;
+function mskNow(){var d=new Date();return new Date(d.getTime()+(d.getTimezoneOffset()+180)*60000)}
+function hm(t){var p=t.split(':');return +p[0]*60+(+p[1])}
+function closedNow(){var n=mskNow(),m=n.getHours()*60+n.getMinutes();return m<hm(CONFIG.OPEN)||m>hm(CONFIG.CLOSE)}
+var ASAP=/скорее|сейчас|сразу|быстр|asap|^\s*$/i;
+function sums(){var sub=cart.reduce(function(a,c){return a+c.price*c.q},0);var first=firstQ===true&&sub>=CONFIG.FIRST_MIN;
  var code=codeOk&&sub>=CODE.min;
  var off=0,why='';if(mode==='pickup'){off=CONFIG.PICKUP_OFF;why='Самовывоз −10%'}
  if(first&&CONFIG.FIRST_OFF>off){off=CONFIG.FIRST_OFF;why='Скидка −10% на первый заказ (сумма блюд от '+firstMinRub()+')'}
@@ -349,14 +362,33 @@ function render(){var n=cart.reduce(function(a,c){return a+c.q},0),s=sums();
  }
  t+='<div class="t"><span>Итого</span><span>'+(s.ask&&s.sub?rub(s.total)+' + доставка':'')+(s.ask&&s.sub?'':rub(s.total))+'</span></div>';$('#totals').innerHTML=t;
  $('#zoneInfo').innerHTML=zoneLine();
+ firstMsg();closedUI();if(window.__quote)window.__quote();
 }
 $('#cartItems').addEventListener('click',function(e){
   var rm=e.target.closest('[data-rm]');
   if(rm){cart.splice(+rm.dataset.rm,1);save();render();return}
-  var b=e.target.closest('[data-q]');if(!b)return;var c=cart[+b.dataset.i];c.q+=+b.dataset.q;if(c.q<=0)cart.splice(+b.dataset.i,1);save();render()});
+  var b=e.target.closest('[data-q]');if(!b)return;var c=cart[+b.dataset.i];c.q=Math.min(50,c.q+(+b.dataset.q));if(c.q<=0)cart.splice(+b.dataset.i,1);save();render()});
 $('#upsell').addEventListener('click',function(e){var b=e.target.closest('[data-up]');if(!b)return;var it=SFX[b.dataset.up];add({key:it.id+'|0',name:dispName(it.id,it.name),sub:it.v[0][0],price:it.v[0][1],img:it.img})});
 $('#modeSeg').addEventListener('click',function(e){var b=e.target.closest('[data-mode]');if(!b)return;mode=b.dataset.mode;$$('#modeSeg button').forEach(function(x){x.classList.toggle('on',x===b)});$('#orderForm').classList.toggle('hide-d',mode==='pickup');render()});
-$('[name=first]').addEventListener('change',render);
+(function(){var f=$('#orderForm'),tm=0,last='';
+  function payload(){var z=zone();return JSON.stringify({mode:mode,zone_id:z.id,phone:f.phone.value,addr:mode==='delivery'?f.addr.value:'',code:codeOk?CODE.name:'',items:cart.map(function(c){return {key:c.key,q:c.q}})})}
+  function ask(){var ph=f.phone.value.replace(/\D/g,'');if(!CONFIG.ORDER_API||ph.length<10||!cart.length){if(firstQ!==null){firstQ=null;render()}return}
+    var b=payload();if(b===last)return;last=b;
+    fetch(CONFIG.ORDER_API.replace(/\/order$/,'/quote'),{method:'POST',headers:{'Content-Type':'application/json'},body:b})
+      .then(function(r){return r.json()}).then(function(d){if(!d||!d.ok)return;var v=d.phone_ok?!d.first_used:null;if(v!==firstQ){firstQ=v;render()}else firstMsg()}).catch(function(){})}
+  window.__quote=function(){clearTimeout(tm);tm=setTimeout(ask,350)};
+  window.__quoteNow=function(){last='';ask()};
+  ['input','change'].forEach(function(ev){f.phone.addEventListener(ev,window.__quote);f.addr.addEventListener(ev,window.__quote)});
+})();
+function firstMsg(){var m=$('#firstMsg');if(!m)return;var s=sums(),min=CONFIG.FIRST_MIN,t,c='';
+  if(firstQ===false){t='Скидка на первый заказ не применяется: по этому номеру или адресу уже был заказ.';c='no'}
+  else if(firstQ===true&&s.sub>=min){t=s.why.indexOf('первый')>=0?'✓ Скидка −10% на первый заказ применена.':'✓ Это ваш первый заказ — действует одна скидка, самая большая.';c='ok'}
+  else if(firstQ===true){t='Это ваш первый заказ: −10% применится от '+rub(min)+' (осталось '+rub(min-s.sub)+').'}
+  else t='−10% на первый заказ применится автоматически (сумма блюд от '+rub(min)+') — проверим по номеру телефона.';
+  m.textContent=t;m.className='fine first-msg'+(c?' '+c:'')}
+function closedUI(){var on=closedNow(),b=$('#closedNote'),f=$('#orderForm');if(!b||!f)return;b.hidden=!on;
+  f.time.required=on;f.time.placeholder=on?'Завтра к 12:00':'Как можно скорее или к 19:00';if(on){var d=$('.more-f');if(d)d.open=true}}
+setInterval(closedUI,60000);
 function applyCode(){var v=$('#codeIn').value.trim().toUpperCase(),m=$('#codeMsg');
  if(!v){codeOk=false;m.innerHTML='';render();return}
  if(v===CODE.name){codeOk=true;var sub=sums().sub;m.innerHTML=(sub>=CODE.min?'Промокод применён: −5%. ':'Промокод ПОДПИСКА действует от '+rub(CODE.min)+'. ')+PROP}
@@ -416,7 +448,9 @@ function openLink(u){window.open(u,'_blank','noopener')}
 function valid(){var f=$('#orderForm');if(!cart.length){toast('Добавьте блюда в корзину');return false}
  if(!f.name.value.trim()||f.phone.value.replace(/\D/g,'').length<10){toast('Укажите имя и телефон');return false}
  if(mode==='delivery'&&!f.addr.value.trim()){toast('Укажите адрес доставки');return false}
- var s=sums();if(mode==='delivery'&&s.need){toast('В этой зоне минимум заказа '+rub(s.need));return false}return true}
+ var s=sums();if(mode==='delivery'&&s.need){toast('В этой зоне минимум заказа '+rub(s.need));return false}
+ if(closedNow()&&ASAP.test(f.time.value)){toast('Приём закрыт — укажите время на завтра, например «завтра к 12:00»');closedUI();try{f.time.focus()}catch(e){}return false}
+ return true}
 function showThanks(via){var b=$('#thanks');
  b.innerHTML='<b>Заказ открыт в '+via+'</b><p>Нажмите «Отправить» в чате — администратор подтвердит время и перезвонит.</p><p class="th-sub">Хотите −5% на следующий заказ? Подпишитесь на нас и введите промокод <b>'+CODE.name+'</b>. '+PROP+'</p><div class="soc-links">'+SOC.map(function(s){return '<a href="'+s[2]+'" class="soc" target="_blank" rel="noopener">'+s[1]+'</a>'}).join('')+'</div><button type="button" class="th-clear" id="thClear">Очистить корзину</button>';
  b.hidden=false;$('#cart').scrollTop=0;
@@ -619,12 +653,18 @@ route();
   var btn=document.createElement('button');btn.type='submit';btn.id='sendOrder';btn.className='btn btn-red w100';btn.textContent='Оформить заказ';
   wa.parentNode.insertBefore(btn,wa);
   var alt=document.createElement('p');alt.className='fine';alt.textContent='Или отправьте заказ сами:';alt.style.margin='10px 0 6px';wa.parentNode.insertBefore(alt,wa);
-  var busy=false,cid='',lastNo='';
+  var busy=false,cid='',lastNo='',ack=null;   /* ack — сумма, которую сервер пересчитал и показал клиенту (для этой же корзины) */
+  function sig(){return JSON.stringify([cart.map(function(c){return [c.key,c.q]}),mode,zoneId,codeOk,f.phone.value,f.addr.value])}
+  var ERR={closed:'Приём закрыт — укажите время на завтра',bad_phone:'Проверьте номер телефона',bad_addr:'Укажите адрес: улица и дом',bad_name:'Укажите имя',
+    below_min:'В этой зоне не набран минимум заказа',unknown_item:'Одного из блюд больше нет в меню — обновите страницу',bad_weight:'Проверьте вес блюда',bad_qty:'Слишком большое количество — позвоните нам',
+    too_big:'Очень большой заказ — позвоните нам: +7 926 946-50-86',consent_required:'Нужно согласие на обработку данных',rate:'Слишком много заказов подряд. Позвоните: +7 926 946-50-86',
+    rate_phone:'С этого номера уже было несколько заказов за час. Позвоните: +7 926 946-50-86',bad_zone:'Выберите зону доставки',bad_code:'Такого промокода нет'};
   function uid(){try{return crypto.randomUUID()}catch(e){return 'c'+Date.now()+Math.random().toString(36).slice(2,10)}}
   function payload(){var s=sums(),g=function(n){return f[n]?f[n].value:''};
-    var d={client_id:cid,website:hp.value,mode:mode,zone:s.z.name,why:s.why,disc:s.disc,del:s.del,total:s.total,ask:!!s.ask,
+    /* цены и скидки считает сервер по прайсу; total — то, что видел клиент (для сверки) */
+    var d={client_id:cid,website:hp.value,mode:mode,zone:s.z.name,zone_id:s.z.id,total:(ack&&ack.sig===sig()?ack.t:s.total),consent:true,code:codeOk?CODE.name:'',
       pay:(f.pay&&f.pay.value)||'cash',name:g('name'),phone:g('phone'),addr:mode==='delivery'?g('addr'):'',time:g('time'),comment:g('comment'),
-      items:cart.map(function(c){return {name:c.name,sub:c.sub||'',q:c.q,price:c.price}})};
+      items:cart.map(function(c){return {key:c.key,name:c.name,q:c.q}})};
     if(lastNo)d.order=lastNo;return d}
   function soc(){return '<p class="th-sub">Хотите −5% на следующий заказ? Подпишитесь на нас и введите промокод <b>'+CODE.name+'</b>. '+PROP+'</p><div class="soc-links">'+SOC.map(function(s){return '<a href="'+s[2]+'" class="soc" target="_blank" rel="noopener">'+s[1]+'</a>'}).join('')+'</div>'}
   function ok(d){var b=$('#thanks');
@@ -644,7 +684,10 @@ route();
     var ac=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ac)ac.abort()},25000),no='';
     fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload()),signal:ac?ac.signal:undefined})
       .then(function(r){return r.json().catch(function(){return {}}).then(function(d){return {st:r.status,d:d}})})
-      .then(function(x){no=(x.d&&x.d.order)||lastNo||'';if(no)lastNo=no;if(x.st===200&&x.d.ok&&x.d.delivered)ok(x.d);else fallback(no)})
+      .then(function(x){no=(x.d&&x.d.order)||lastNo||'';if(no)lastNo=no;if(x.st===200&&x.d.ok&&x.d.delivered)ok(x.d);
+        else if(x.st===409&&x.d.error==='total_changed'){cid='';if('first_used' in x.d)firstQ=!x.d.first_used;render();ack={t:x.d.total,sig:sig()};toast('Сумма обновилась: '+rub(x.d.total)+'. Проверьте заказ и нажмите «Оформить заказ» ещё раз')}
+        else if(x.st===400||x.st===429){cid='';toast(ERR[x.d.error]||(x.st===429?ERR.rate:'Проверьте данные заказа'))}
+        else fallback(no)})
       .catch(function(){fallback(no)})
       .then(function(){clearTimeout(tm);busy=false;btn.disabled=false;btn.textContent='Оформить заказ'});
   }
@@ -653,7 +696,6 @@ route();
     if(e.target!==f)return;var sb=e.submitter;
     if(!sb||sb.id==='sendOrder'){e.preventDefault();e.stopImmediatePropagation();send()}
   },true);
-  var fine=f.querySelector('#payBox .fine');if(fine&&!/онлайн/i.test(fine.textContent))fine.textContent='Заказ уходит администратору в Telegram, оплата — при получении. Если не получится, откроем WhatsApp.';
 })();
 
 render();
