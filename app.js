@@ -274,7 +274,7 @@ function priceOfKey(k){if(PACKS[k])return packPrice(PACKS[k]);var p=String(k).sp
   var v=it.v[+p[1]];return v?v[1]:null}
 cart=(Array.isArray(cart)?cart:[]).filter(function(c){if(!c||typeof c.key!=='string')return false;var pr=priceOfKey(c.key);if(pr==null||!(pr>0))return false;
   c.price=pr;c.q=Math.max(1,Math.min(50,Math.floor(+c.q)||1));return true});
-var mode='delivery',codeOk=false;
+var mode='delivery',codeOk=false,codeSpent=false,codeSpentMsg='';
 var CODE={name:'ПОДПИСКА',off:0.05,min:1500};
 function save(){try{localStorage.setItem('cms_cart',JSON.stringify(cart))}catch(e){}}
 function add(x,q){q=q||1;var f=cart.filter(function(c){return c.key===x.key})[0];if(f)f.q=Math.min(50,f.q+q);else{x.q=Math.min(50,q);cart.push(x)}save();render();giftToast(x.name+(x.sub?' · '+String(x.sub).split(' · ')[0]:'')+(q>1?' × '+q:''))}
@@ -306,7 +306,7 @@ function hm(t){var p=t.split(':');return +p[0]*60+(+p[1])}
 function closedNow(){var n=mskNow(),m=n.getHours()*60+n.getMinutes();return m<hm(CONFIG.OPEN)||m>hm(CONFIG.CLOSE)}
 var ASAP=/скорее|сейчас|сразу|быстр|asap|^\s*$/i;
 function sums(){var sub=cart.reduce(function(a,c){return a+c.price*c.q},0);var first=firstQ===true&&sub>=CONFIG.FIRST_MIN;
- var code=codeOk&&sub>=CODE.min;
+ var code=codeOk&&!codeSpent&&sub>=CODE.min;
  var off=0,why='';if(mode==='pickup'){off=CONFIG.PICKUP_OFF;why='Самовывоз −10%'}
  if(first&&CONFIG.FIRST_OFF>off){off=CONFIG.FIRST_OFF;why='Скидка −10% на первый заказ (сумма блюд от '+firstMinRub()+')'}
  if(code&&CODE.off>off){off=CODE.off;why='Промокод '+CODE.name+' −5%'}
@@ -362,7 +362,7 @@ function render(){var n=cart.reduce(function(a,c){return a+c.q},0),s=sums();
  }
  t+='<div class="t"><span>Итого</span><span>'+(s.ask&&s.sub?rub(s.total)+' + доставка':'')+(s.ask&&s.sub?'':rub(s.total))+'</span></div>';$('#totals').innerHTML=t;
  $('#zoneInfo').innerHTML=zoneLine();
- firstMsg();closedUI();if(window.__quote)window.__quote();
+ firstMsg();codeMsg();closedUI();if(window.__quote)window.__quote();
 }
 $('#cartItems').addEventListener('click',function(e){
   var rm=e.target.closest('[data-rm]');
@@ -372,10 +372,10 @@ $('#upsell').addEventListener('click',function(e){var b=e.target.closest('[data-
 $('#modeSeg').addEventListener('click',function(e){var b=e.target.closest('[data-mode]');if(!b)return;mode=b.dataset.mode;$$('#modeSeg button').forEach(function(x){x.classList.toggle('on',x===b)});$('#orderForm').classList.toggle('hide-d',mode==='pickup');render()});
 (function(){var f=$('#orderForm'),tm=0,last='';
   function payload(){var z=zone();return JSON.stringify({mode:mode,zone_id:z.id,phone:f.phone.value,addr:mode==='delivery'?f.addr.value:'',code:codeOk?CODE.name:'',items:cart.map(function(c){return {key:c.key,q:c.q}})})}
-  function ask(){var ph=f.phone.value.replace(/\D/g,'');if(!CONFIG.ORDER_API||ph.length<10||!cart.length){if(firstQ!==null){firstQ=null;render()}return}
+  function ask(){var ph=f.phone.value.replace(/\D/g,'');if(!CONFIG.ORDER_API||ph.length<10||!cart.length){var need=false;if(firstQ!==null){firstQ=null;need=true}if(codeSpent){codeSpent=false;codeSpentMsg='';need=true}if(need)render();return}
     var b=payload();if(b===last)return;last=b;
     fetch(CONFIG.ORDER_API.replace(/\/order$/,'/quote'),{method:'POST',headers:{'Content-Type':'application/json'},body:b})
-      .then(function(r){return r.json()}).then(function(d){if(!d||!d.ok)return;var v=d.phone_ok?!d.first_used:null;if(v!==firstQ){firstQ=v;render()}else firstMsg()}).catch(function(){})}
+      .then(function(r){return r.json()}).then(function(d){if(!d||!d.ok)return;var v=d.phone_ok?!d.first_used:null,spent=!!d.code_used,msg=d.code_msg||'';if(v!==firstQ||spent!==codeSpent||msg!==codeSpentMsg){firstQ=v;codeSpent=spent;codeSpentMsg=msg;render()}else{firstMsg();codeMsg()}}).catch(function(){})}
   window.__quote=function(){clearTimeout(tm);tm=setTimeout(ask,350)};
   window.__quoteNow=function(){last='';ask()};
   ['input','change'].forEach(function(ev){f.phone.addEventListener(ev,window.__quote);f.addr.addEventListener(ev,window.__quote)});
@@ -389,11 +389,15 @@ function firstMsg(){var m=$('#firstMsg');if(!m)return;var s=sums(),min=CONFIG.FI
 function closedUI(){var on=closedNow(),b=$('#closedNote'),f=$('#orderForm');if(!b||!f)return;b.hidden=!on;
   f.time.required=on;f.time.placeholder=on?'Завтра к 12:00':'Как можно скорее или к 19:00';if(on){var d=$('.more-f');if(d)d.open=true}}
 setInterval(closedUI,60000);
+function codeMsg(){var m=$('#codeMsg');if(!m)return;
+ if(!codeOk){if(!($('#codeIn').value||'').trim()){m.innerHTML='';m.className='fine'}return}
+ if(codeSpent){m.textContent=codeSpentMsg||'Промокод уже использован с этого номера';m.className='fine first-msg no';return}
+ var sub=sums().sub;m.innerHTML=(sub>=CODE.min?'Промокод применён: −5%. ':'Промокод ПОДПИСКА действует от '+rub(CODE.min)+'. ')+PROP;m.className='fine first-msg ok'}
 function applyCode(){var v=$('#codeIn').value.trim().toUpperCase(),m=$('#codeMsg');
- if(!v){codeOk=false;m.innerHTML='';render();return}
- if(v===CODE.name){codeOk=true;var sub=sums().sub;m.innerHTML=(sub>=CODE.min?'Промокод применён: −5%. ':'Промокод ПОДПИСКА действует от '+rub(CODE.min)+'. ')+PROP}
- else{codeOk=false;m.textContent='Такого промокода нет'}
- render()}
+ codeSpent=false;codeSpentMsg='';
+ if(!v){codeOk=false;m.innerHTML='';m.className='fine';render();return}
+ if(v===CODE.name){codeOk=true;render();return}
+ codeOk=false;m.textContent='Такого промокода нет';m.className='fine';render()}
 $('#codeBtn').addEventListener('click',applyCode);
 $('#codeIn').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();applyCode()}});
 
@@ -685,7 +689,7 @@ route();
     fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload()),signal:ac?ac.signal:undefined})
       .then(function(r){return r.json().catch(function(){return {}}).then(function(d){return {st:r.status,d:d}})})
       .then(function(x){no=(x.d&&x.d.order)||lastNo||'';if(no)lastNo=no;if(x.st===200&&x.d.ok&&x.d.delivered)ok(x.d);
-        else if(x.st===409&&x.d.error==='total_changed'){cid='';if('first_used' in x.d)firstQ=!x.d.first_used;render();ack={t:x.d.total,sig:sig()};toast('Сумма обновилась: '+rub(x.d.total)+'. Проверьте заказ и нажмите «Оформить заказ» ещё раз')}
+        else if(x.st===409&&x.d.error==='total_changed'){cid='';if('first_used' in x.d)firstQ=!x.d.first_used;if('code_used' in x.d){codeSpent=!!x.d.code_used;codeSpentMsg=x.d.code_msg||''}render();ack={t:x.d.total,sig:sig()};toast('Сумма обновилась: '+rub(x.d.total)+'. Проверьте заказ и нажмите «Оформить заказ» ещё раз')}
         else if(x.st===400||x.st===429){cid='';toast(ERR[x.d.error]||(x.st===429?ERR.rate:'Проверьте данные заказа'))}
         else fallback(no)})
       .catch(function(){fallback(no)})
