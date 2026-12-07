@@ -160,7 +160,14 @@ form .cb input{width:20px;height:20px;accent-color:var(--red)}
 .seg2{margin-top:14px}
 .totals{margin:14px 0 12px;background:var(--bg);border-radius:12px;padding:12px 14px;font-size:14.5px}
 .totals div{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
-.totals .t{font:800 19px Unbounded;border-top:1px solid var(--line);margin-top:6px;padding-top:8px}
+.totals .t{font:800 19px Unbounded;border-top:1px solid var(--line);margin-top:6px;padding-top:8px;align-items:flex-start;gap:6px 10px}
+.totals .t-sum{display:inline-flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right;margin-left:auto;min-width:0}
+.totals .t-ask{font:700 13px/1.25 Manrope,system-ui,sans-serif;white-space:nowrap;letter-spacing:0}
+@media (max-width:390px){
+  .totals .t{font-size:18px}
+  .totals .t-ask{font-size:13px}
+}
+#sendOrder:disabled{background:#9a918a;color:#fff;opacity:1;cursor:not-allowed;pointer-events:none;white-space:normal;height:auto;min-height:50px;padding:10px 14px;font-size:14.5px;line-height:1.3}
 .totals .hint{font-size:12.5px;color:#7d746d;display:block}
 .fine{font-size:12px;color:#8a817a;margin-top:10px}
 .hide-d .for-delivery{display:none}

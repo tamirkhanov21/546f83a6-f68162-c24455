@@ -314,7 +314,7 @@ function sums(){var sub=cart.reduce(function(a,c){return a+c.price*c.q},0);var f
  if(mode==='delivery'&&sub>0){
    if(z.ask){ask=true;del=0;delLabel='Доставка — уточним по адресу'}
    else{del=z.fee;delLabel='Доставка ('+z.short+')'}
-   if(z.min&&pay<z.min) need=z.min;
+   if(z.min&&sub<z.min) need=z.min;
  }
  return {sub:sub,disc:disc,why:why,del:del,delLabel:delLabel,hint:hint,need:need,ask:ask,z:z,pay:pay,total:sub-disc+del}}
 var UP=['sous-shashlyichnyiy','lavash','kokakola','sous-chesnochnyiy','lepeshka','limonad-natakhtari-tarkhun'];
@@ -340,7 +340,7 @@ function render(){var n=cart.reduce(function(a,c){return a+c.q},0),s=sums();
  if(n){
   if(mode==='pickup')h='Самовывоз: Мытищи, ул. Белобородова, вл. 2Б';
   else if(s.ask)h='Доставку по этому адресу посчитаем при подтверждении';
-  else if(s.need){h='Минимум в зоне — '+rub(s.need)+', добавьте ещё '+rub(s.need-s.pay);pct=Math.min(100,s.pay/s.need*100)}
+  else if(s.need){h='Минимум в зоне — '+rub(s.need)+', добавьте ещё '+rub(s.need-s.sub);pct=Math.min(100,s.sub/s.need*100)}
   else{h='Доставка '+rub(s.del)+' · '+s.z.time}
  }
  $('#barHint').innerHTML='<span>'+h+'</span><u style="width:'+pct+'%"></u>';
@@ -357,12 +357,14 @@ function render(){var n=cart.reduce(function(a,c){return a+c.q},0),s=sums();
    var dv=s.ask?'уточним':(s.sub?rub(s.del):'—');
    t+='<div><span>'+(s.delLabel||'Доставка')+'</span><span>'+dv+'</span></div>';
    if(s.hint)t+='<span class="hint">'+s.hint+'</span>';
-   if(s.need)t+='<span class="hint warn">Минимум заказа в этой зоне: '+rub(s.need)+'. Добавьте ещё '+rub(s.need-s.pay)+'.</span>';
+   if(s.need)t+='<span class="hint warn">Минимум заказа в этой зоне: '+rub(s.need)+'. Добавьте ещё '+rub(s.need-s.sub)+'.</span>';
    if(REVIEW)t+='<span class="hint">Цены зон — предложение, уточнить у Каринэ.</span>';
  }
- t+='<div class="t"><span>Итого</span><span>'+(s.ask&&s.sub?rub(s.total)+' + доставка':'')+(s.ask&&s.sub?'':rub(s.total))+'</span></div>';$('#totals').innerHTML=t;
+ if(s.ask&&s.sub)t+='<div class="t"><span>Итого</span><span class="t-sum">'+rub(s.total)+'<small class="t-ask">+ доставка</small></span></div>';
+ else t+='<div class="t"><span>Итого</span><span>'+rub(s.total)+'</span></div>';
+ $('#totals').innerHTML=t;
  $('#zoneInfo').innerHTML=zoneLine();
- firstMsg();codeMsg();closedUI();if(window.__quote)window.__quote();
+ firstMsg();codeMsg();closedUI();if(window.__syncOrderBtn)window.__syncOrderBtn();if(window.__quote)window.__quote();
 }
 $('#cartItems').addEventListener('click',function(e){
   var rm=e.target.closest('[data-rm]');
@@ -658,6 +660,19 @@ route();
   wa.parentNode.insertBefore(btn,wa);
   var alt=document.createElement('p');alt.className='fine';alt.textContent='Или отправьте заказ сами:';alt.style.margin='10px 0 6px';wa.parentNode.insertBefore(alt,wa);
   var busy=false,cid='',lastNo='',ack=null;   /* ack — сумма, которую сервер пересчитал и показал клиенту (для этой же корзины) */
+  function syncOrderBtn(){
+    if(!btn||busy)return;
+    var s=sums();
+    if(mode==='delivery'&&s.need){
+      btn.disabled=true;
+      btn.textContent='Добавьте ещё '+rub(s.need-s.sub)+' для доставки в эту зону';
+    }else{
+      btn.disabled=false;
+      btn.textContent='Оформить заказ';
+    }
+  }
+  window.__syncOrderBtn=syncOrderBtn;
+  syncOrderBtn();
   function sig(){return JSON.stringify([cart.map(function(c){return [c.key,c.q]}),mode,zoneId,codeOk,f.phone.value,f.addr.value])}
   var ERR={closed:'Приём закрыт — укажите время на завтра',bad_phone:'Проверьте номер телефона',bad_addr:'Укажите адрес: улица и дом',bad_name:'Укажите имя',
     below_min:'В этой зоне не набран минимум заказа',unknown_item:'Одного из блюд больше нет в меню — обновите страницу',bad_weight:'Проверьте вес блюда',bad_qty:'Слишком большое количество — позвоните нам',
@@ -693,7 +708,7 @@ route();
         else if(x.st===400||x.st===429){cid='';toast(ERR[x.d.error]||(x.st===429?ERR.rate:'Проверьте данные заказа'))}
         else fallback(no)})
       .catch(function(){fallback(no)})
-      .then(function(){clearTimeout(tm);busy=false;btn.disabled=false;btn.textContent='Оформить заказ'});
+      .then(function(){clearTimeout(tm);busy=false;syncOrderBtn()});
   }
   /* Enter в форме и кнопка «Оформить заказ» не должны уходить в WhatsApp-обработчик: перехватываем в фазе захвата */
   document.addEventListener('submit',function(e){
