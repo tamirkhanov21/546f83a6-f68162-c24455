@@ -65,12 +65,12 @@ var GIFTS={
 };
 /* Зоны доставки — предложение, уточнить у Каринэ. 500 ₽ в Мытищах — как на текущем сайте. */
 var ZONES=[
-  {id:'myt',name:'Мытищи',short:'Мытищи (до ~6 км)',fee:500,free:3000,min:0,time:'60–90 мин'},
-  {id:'near',name:'Королёв, Пирогово, Лесные Поляны',short:'Ближние города',fee:700,free:4000,min:2000,time:'70–100 мин'},
-  {id:'towns',name:'Пушкино, Ивантеевка, Щёлково',short:'Соседние города',fee:800,free:4500,min:2500,time:'80–110 мин'},
-  {id:'far',name:'Долгопрудный, Лобня, Москва у МКАД (север и СВАО)',short:'Дальние города и Москва у МКАД',fee:1000,free:5000,min:3000,time:'90–120 мин'},
-  {id:'msk',name:'Москва дальше, внутри МКАД',short:'Москва дальше (внутри МКАД)',fee:1300,free:8000,min:4000,time:'90–150 мин'},
-  {id:'ask',name:'Другой адрес (Химки, Балашиха, Реутов и дальше)',short:'Другой адрес — уточним',fee:0,free:0,min:0,time:'по договорённости',ask:true}
+  {id:'myt',name:'Мытищи',short:'Мытищи (до ~6 км)',fee:500,min:0,time:'60–90 мин'},
+  {id:'near',name:'Королёв, Пирогово, Лесные Поляны',short:'Ближние города',fee:700,min:2000,time:'70–100 мин'},
+  {id:'towns',name:'Пушкино, Ивантеевка, Щёлково',short:'Соседние города',fee:800,min:2500,time:'80–110 мин'},
+  {id:'far',name:'Долгопрудный, Лобня, Москва у МКАД (север и СВАО)',short:'Дальние города и Москва у МКАД',fee:1000,min:3000,time:'90–120 мин'},
+  {id:'msk',name:'Москва дальше, внутри МКАД',short:'Москва дальше (внутри МКАД)',fee:1300,min:4000,time:'90–150 мин'},
+  {id:'ask',name:'Другой адрес (Химки, Балашиха, Реутов и дальше)',short:'Другой адрес — уточним',fee:0,min:0,time:'по договорённости',ask:true}
 ];
 var zoneId='myt';
 function zone(){return ZONES.filter(function(z){return z.id===zoneId})[0]||ZONES[0]}
@@ -109,7 +109,7 @@ var PROMOS=[
  ['1 990 ₽','Сет недели','«Ужин на двоих»','На этой неделе «Ужин на двоих» за 1 990 ₽ вместо 2 290 ₽. Каждую неделю — новый сет.',PROP],
  ['450 ₽','Обед в будни','шаурма + фри + кола, пн–пт 11–16','Пн–Пт с 11 до 16: шаурма с курицей и фри + Coca-Cola 0,5 л за 450 ₽.',PROP],
  ['6-й','Кубок чемпиона','каждый 6-й заказ — подарок','Каждый 6-й заказ от 1 500 ₽ — шашлык из куриного бедра 0,5 кг в подарок. Считаем по номеру телефона.',PROP],
- ['0 ₽','Доставка','бесплатно от 3 000 ₽ в Мытищах','Бесплатно от 3 000 ₽ по Мытищам, от 4 000–8 000 ₽ в других зонах. Цены и время — в разделе «Доставка».',PROP]
+ ['60–90','Минут','горячим по Мытищам','По Мытищам везём за 60–90 минут: жарим после заказа и доставляем в термосумке. Цены и время по зонам — в разделе «Доставка».','']
 ];
 $('#promoList').innerHTML=PROMOS.map(function(p,i){return '<button type="button" class="pb pb'+(i%4)+'" data-promo="'+i+'"><b>'+nb(p[0])+'</b><span><strong>'+p[1]+'</strong><small>'+nb(p[2])+'</small></span>'+(p[4]?'<em class="prop mini">предл.</em>':'')+'</button>'}).join('');
 
@@ -300,8 +300,7 @@ function sums(){var sub=cart.reduce(function(a,c){return a+c.price*c.q},0);var f
  var disc=Math.round(sub*off),pay=sub-disc,z=zone(),del=0,delLabel='',hint='',need=0,ask=false;
  if(mode==='delivery'&&sub>0){
    if(z.ask){ask=true;del=0;delLabel='Доставка — уточним по адресу'}
-   else if(pay>=z.free){del=0;delLabel='Доставка ('+z.short+')'}
-   else{del=z.fee;delLabel='Доставка ('+z.short+')';hint='До бесплатной доставки в этой зоне: '+rub(z.free-pay)+'. '+z.time+'.'}
+   else{del=z.fee;delLabel='Доставка ('+z.short+')'}
    if(z.min&&pay<z.min) need=z.min;
  }
  return {sub:sub,disc:disc,why:why,del:del,delLabel:delLabel,hint:hint,need:need,ask:ask,z:z,pay:pay,total:sub-disc+del}}
@@ -315,7 +314,7 @@ function renderUpsell(){
 }
 function zoneLine(){var z=zone();
  if(z.ask)return 'Стоимость и время назовём по адресу.';
- return 'Доставка '+rub(z.fee)+' · бесплатно от '+rub(z.free)+' · '+z.time+(z.min?' · минимум '+rub(z.min):'')+(REVIEW?' <em class="prop mini">предл.</em>':'')}
+ return 'Доставка '+rub(z.fee)+' · '+z.time+(z.min?' · минимум '+rub(z.min):'')+(REVIEW?' <em class="prop mini">предл.</em>':'')}
 function render(){var n=cart.reduce(function(a,c){return a+c.q},0),s=sums();
  $('#cartSum').textContent=rub(s.sub);var cc=$('#cartCount');cc.textContent=n||'';if(n)cc.removeAttribute('data-z');else cc.setAttribute('data-z','');
  var nc=$('#navCount'),nl=$('#navLab');
@@ -329,8 +328,7 @@ function render(){var n=cart.reduce(function(a,c){return a+c.q},0),s=sums();
   if(mode==='pickup')h='Самовывоз: Мытищи, ул. Белобородова, вл. 2Б';
   else if(s.ask)h='Доставку по этому адресу посчитаем при подтверждении';
   else if(s.need){h='Минимум в зоне — '+rub(s.need)+', добавьте ещё '+rub(s.need-s.pay);pct=Math.min(100,s.pay/s.need*100)}
-  else if(s.del===0){h='✓ Доставка бесплатно';pct=100}
-  else{h='До бесплатной доставки — '+rub(s.z.free-s.pay)+' (сейчас '+rub(s.del)+')';pct=Math.min(100,s.pay/s.z.free*100)}
+  else{h='Доставка '+rub(s.del)+' · '+s.z.time}
  }
  $('#barHint').innerHTML='<span>'+h+'</span><u style="width:'+pct+'%"></u>';
  $('#bar').classList.toggle('show',n>0&&!$('#cart').classList.contains('show'));
@@ -343,7 +341,7 @@ function render(){var n=cart.reduce(function(a,c){return a+c.q},0),s=sums();
  if(s.disc)t+='<div><span>'+s.why+'</span><span>−'+rub(s.disc)+'</span></div>';
  if(s.sub>0&&s.sub<CONFIG.FIRST_MIN)t+='<span class="hint">Скидка −10% на первый заказ — от '+rub(CONFIG.FIRST_MIN)+', осталось '+rub(CONFIG.FIRST_MIN-s.sub)+'</span>';
  if(mode==='delivery'){
-   var dv=s.ask?'уточним':(s.sub?(s.del?rub(s.del):'бесплатно'):'—');
+   var dv=s.ask?'уточним':(s.sub?rub(s.del):'—');
    t+='<div><span>'+(s.delLabel||'Доставка')+'</span><span>'+dv+'</span></div>';
    if(s.hint)t+='<span class="hint">'+s.hint+'</span>';
    if(s.need)t+='<span class="hint warn">Минимум заказа в этой зоне: '+rub(s.need)+'. Добавьте ещё '+rub(s.need-s.pay)+'.</span>';
@@ -405,7 +403,7 @@ function orderText(orderNo){var f=$('#orderForm'),s=sums(),L=[(orderNo?('Зак�
  var gl=giftLines();gl.forEach(function(g){L.push('Подарок к заказу: '+g.title+' (по меню '+rub(giftVal(g))+', в подарок)')});
  L.push('');if(s.disc)L.push(s.why+': −'+rub(s.disc));
  if(mode==='pickup')L.push('Самовывоз: Мытищи, ул. Белобородова, вл. 2Б');
- else{L.push('Зона: '+s.z.name);L.push(s.ask?'Доставка: уточнить по адресу':'Доставка: '+(s.del?rub(s.del):'бесплатно')+', ориентир '+s.z.time)}
+ else{L.push('Зона: '+s.z.name);L.push(s.ask?'Доставка: уточнить по адресу':'Доставка: '+rub(s.del)+', ориентир '+s.z.time)}
  var payMap={cash:'наличными курьеру',card:'картой курьеру',online:'картой онлайн или СБП'};
  var pay=(f.pay&&f.pay.value)||'cash';
  L.push('Итого: '+(s.ask?rub(s.total)+' + доставка':rub(s.total)));
