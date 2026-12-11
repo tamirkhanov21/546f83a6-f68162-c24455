@@ -1,6 +1,2 @@
 User-agent: *
 Allow: /
-Disallow: /review.html
-Disallow: /*?review=
-
-Sitemap: https://xn----8sbnaoadlejenmm7a8f2ab2d.xn--p1ai/sitemap.xml
